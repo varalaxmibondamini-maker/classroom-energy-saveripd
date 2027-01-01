@@ -1,0 +1,213 @@
+{% extends "layout.html" %}
+{% block header_title %}Energy Management Dashboard{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <!-- Top Stats Cards -->
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5">
+        <!-- Total Classrooms -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Monitored Classrooms</p>
+                <h3 class="text-2xl font-bold text-gray-800 mt-1">{{ total_classrooms }}</h3>
+                <span class="text-xs text-emerald-600 font-medium mt-1 inline-block"><i class="fa-solid fa-building mr-1"></i> Active Campuses</span>
+            </div>
+            <div class="bg-emerald-50 text-emerald-600 p-4 rounded-xl">
+                <i class="fa-solid fa-school text-2xl"></i>
+            </div>
+        </div>
+
+        <!-- Current Occupancy -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Current Occupancy</p>
+                <h3 class="text-2xl font-bold text-gray-800 mt-1">{{ occupied_count }} <span class="text-sm font-normal text-gray-500">/ {{ total_classrooms }}</span></h3>
+                <span class="text-xs text-emerald-600 font-medium mt-1 inline-block"><i class="fa-solid fa-users mr-1"></i> {{ vacant_count }} Vacant</span>
+            </div>
+            <div class="bg-blue-50 text-blue-600 p-4 rounded-xl">
+                <i class="fa-solid fa-user-group text-2xl"></i>
+            </div>
+        </div>
+
+        <!-- Current Energy Consumption -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Current Energy (kW)</p>
+                <h3 class="text-2xl font-bold text-gray-800 mt-1">{{ current_energy }} <span class="text-sm font-normal text-gray-500">kW</span></h3>
+                <span class="text-xs text-amber-600 font-medium mt-1 inline-block"><i class="fa-solid fa-bolt mr-1"></i> Real-time Load</span>
+            </div>
+            <div class="bg-amber-50 text-amber-600 p-4 rounded-xl">
+                <i class="fa-solid fa-bolt-lightning text-2xl"></i>
+            </div>
+        </div>
+
+        <!-- Predicted Energy Consumption -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Predicted Energy</p>
+                <h3 class="text-2xl font-bold text-gray-800 mt-1">{{ predicted_energy }} <span class="text-sm font-normal text-gray-500">kW</span></h3>
+                <span class="text-xs text-purple-600 font-medium mt-1 inline-block"><i class="fa-solid fa-brain mr-1"></i> ML Forecast</span>
+            </div>
+            <div class="bg-purple-50 text-purple-600 p-4 rounded-xl">
+                <i class="fa-solid fa-chart-line text-2xl"></i>
+            </div>
+        </div>
+
+        <!-- Estimated Electricity Savings -->
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center justify-between">
+            <div>
+                <p class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Estimated Savings</p>
+                <h3 class="text-2xl font-bold text-emerald-700 mt-1">{{ potential_savings }} <span class="text-sm font-normal text-gray-500">kWh</span></h3>
+                <span class="text-xs text-emerald-600 font-medium mt-1 inline-block"><i class="fa-solid fa-piggy-bank mr-1"></i> Wastage Avoided</span>
+            </div>
+            <div class="bg-emerald-50 text-emerald-700 p-4 rounded-xl">
+                <i class="fa-solid fa-seedling text-2xl"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Main Daily Chart -->
+        <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-gray-100">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Daily Energy Consumption Trend (kWh)</h3>
+                <span class="text-xs bg-emerald-50 text-emerald-700 px-3 py-1 rounded-full font-semibold">Last 7 Days</span>
+            </div>
+            <div class="relative h-72">
+                <canvas id="dailyEnergyChart"></canvas>
+            </div>
+        </div>
+
+        <!-- AI Recommendations & Wastage Alerts -->
+        <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">AI Recommendations</h3>
+                <span class="bg-purple-100 text-purple-700 text-xs px-2.5 py-1 rounded-full font-semibold">
+                    {{ recommendations|length }} Alerts
+                </span>
+            </div>
+            <div class="flex-1 overflow-y-auto space-y-3 pr-1 max-h-72">
+                {% if recommendations %}
+                    {% for rec in recommendations %}
+                    <div class="p-3.5 rounded-xl border {{ 'bg-red-50 border-red-200 text-red-900' if rec.priority == 'High' else 'bg-amber-50 border-amber-200 text-amber-900' }}">
+                        <div class="flex items-start space-x-3">
+                            <div class="mt-0.5">
+                                <i class="fa-solid {{ 'fa-triangle-exclamation text-red-600' if rec.priority == 'High' else 'fa-lightbulb text-amber-600' }}"></i>
+                            </div>
+                            <div class="flex-1">
+                                <p class="text-xs font-semibold uppercase tracking-wider {{ 'text-red-700' if rec.priority == 'High' else 'text-amber-700' }}">
+                                    {{ rec.priority }} Priority
+                                </p>
+                                <p class="text-xs mt-1 leading-relaxed">{{ rec.message }}</p>
+                                {% if rec.savings > 0 %}
+                                <span class="inline-block mt-2 text-[10px] bg-white px-2 py-0.5 rounded font-bold text-emerald-700 border border-emerald-200">
+                                    Save ~{{ rec.savings }} kWh
+                                </span>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="text-center py-12 text-gray-400">
+                        <i class="fa-solid fa-check-circle text-4xl text-emerald-500 mb-2"></i>
+                        <p class="text-sm">No energy wastage detected. All classrooms operating efficiently!</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Classrooms Quick Overview Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="p-6 border-b border-gray-100 flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-bold text-gray-800">Classroom Live Status</h3>
+                <p class="text-xs text-gray-500 mt-0.5">Real-time telemetry and appliance statuses</p>
+            </div>
+            <a href="{{ url_for('classrooms_page') }}" class="text-sm font-semibold text-emerald-700 hover:text-emerald-800 flex items-center space-x-1">
+                <span>View All Monitor</span>
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-400 uppercase text-[11px] font-semibold tracking-wider">
+                        <th class="py-3 px-6">Classroom ID & Name</th>
+                        <th class="py-3 px-6">Status</th>
+                        <th class="py-3 px-6">Students</th>
+                        <th class="py-3 px-6">Temperature</th>
+                        <th class="py-3 px-6">Lights / Fans</th>
+                        <th class="py-3 px-6">Energy Load</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    {% for c in classrooms %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-4 px-6 font-semibold text-gray-800">
+                            {{ c.name }}
+                            <div class="text-xs font-normal text-gray-400">{{ c.building }}</div>
+                        </td>
+                        <td class="py-4 px-6">
+                            {% if c.occupancy_status == 'Occupied' %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+                                <span class="h-1.5 w-1.5 rounded-full bg-emerald-600 mr-1.5 animate-pulse"></span>
+                                Occupied
+                            </span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+                                <span class="h-1.5 w-1.5 rounded-full bg-gray-400 mr-1.5"></span>
+                                Vacant
+                            </span>
+                            {% endif %}
+                        </td>
+                        <td class="py-4 px-6 text-gray-600 font-medium">{{ c.current_occupants }} / {{ c.capacity }}</td>
+                        <td class="py-4 px-6 text-gray-600 font-medium">{{ c.temperature }}°C</td>
+                        <td class="py-4 px-6">
+                            <span class="text-xs bg-amber-50 text-amber-800 px-2 py-1 rounded mr-1"><i class="fa-solid fa-lightbulb mr-1"></i>{{ c.lights_on }}</span>
+                            <span class="text-xs bg-blue-50 text-blue-800 px-2 py-1 rounded"><i class="fa-solid fa-fan mr-1"></i>{{ c.fans_on }}</span>
+                        </td>
+                        <td class="py-4 px-6 font-bold text-gray-800">{{ c.current_energy_kw }} kW</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    const ctx = document.getElementById('dailyEnergyChart').getContext('2d');
+    const dailyEnergyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: {{ daily_labels | tojson }},
+            datasets: [{
+                label: 'Energy Consumed (kWh)',
+                data: {{ daily_values | tojson }},
+                backgroundColor: 'rgba(5, 150, 105, 0.8)',
+                borderColor: '#047857',
+                borderWidth: 1,
+                borderRadius: 8
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#f3f4f6' }
+                },
+                x: {
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,171 @@
+{% extends "layout.html" %}
+{% block header_title %}Smart Classroom Monitoring & Controls{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-emerald-800 text-white p-6 rounded-2xl shadow-md flex flex-col md:flex-row items-center justify-between">
+        <div>
+            <h3 class="text-xl font-bold">Real-Time Classroom Telemetry & Simulation</h3>
+            <p class="text-xs text-emerald-200 mt-1">Adjust student occupancy, temperature, or appliances to test live ML prediction and energy adjustment.</p>
+        </div>
+        <div class="mt-4 md:mt-0">
+            <span class="bg-emerald-700 text-emerald-100 text-xs px-4 py-2 rounded-xl font-semibold shadow-inner">
+                <i class="fa-solid fa-microchip mr-2"></i> Sensor Simulator Active
+            </span>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {% for c in classrooms %}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex flex-col justify-between" id="classroom-card-{{ c.id }}">
+            <div class="p-6">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-bold text-gray-400 uppercase tracking-wider">{{ c.building }}</span>
+                    <span id="status-badge-{{ c.id }}" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold {{ 'bg-emerald-100 text-emerald-800' if c.occupancy_status == 'Occupied' else 'bg-gray-100 text-gray-600' }}">
+                        <span class="h-1.5 w-1.5 rounded-full {{ 'bg-emerald-600 animate-pulse' if c.occupancy_status == 'Occupied' else 'bg-gray-400' }} mr-1.5"></span>
+                        <span id="status-text-{{ c.id }}">{{ c.occupancy_status }}</span>
+                    </span>
+                </div>
+                <h4 class="text-lg font-bold text-gray-800 mb-4">{{ c.name }}</h4>
+
+                <div class="space-y-3 text-sm">
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl">
+                        <span class="text-gray-500 flex items-center"><i class="fa-solid fa-user-group w-5 text-gray-400"></i> Students</span>
+                        <span class="font-bold text-gray-800"><span id="occ-val-{{ c.id }}">{{ c.current_occupants }}</span> / {{ c.capacity }}</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl">
+                        <span class="text-gray-500 flex items-center"><i class="fa-solid fa-temperature-half w-5 text-gray-400"></i> Temperature</span>
+                        <span class="font-bold text-gray-800"><span id="temp-val-{{ c.id }}">{{ c.temperature }}</span>°C</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl">
+                        <span class="text-gray-500 flex items-center"><i class="fa-solid fa-sun w-5 text-gray-400"></i> Light Intensity</span>
+                        <span class="font-bold text-gray-800">{{ c.light_intensity }} lux</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl">
+                        <span class="text-gray-500 flex items-center"><i class="fa-solid fa-lightbulb w-5 text-gray-400"></i> Lights ON</span>
+                        <span class="font-bold text-gray-800"><span id="lights-val-{{ c.id }}">{{ c.lights_on }}</span> / 6</span>
+                    </div>
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl">
+                        <span class="text-gray-500 flex items-center"><i class="fa-solid fa-fan w-5 text-gray-400"></i> Fans ON</span>
+                        <span class="font-bold text-gray-800"><span id="fans-val-{{ c.id }}">{{ c.fans_on }}</span> / 4</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card Footer: Controls & Energy -->
+            <div class="bg-gray-50 p-4 border-t border-gray-100 flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] uppercase font-semibold text-gray-400">Current Load</p>
+                    <p class="text-base font-bold text-emerald-700"><span id="energy-val-{{ c.id }}">{{ c.current_energy_kw }}</span> kW</p>
+                </div>
+                <button onclick="openControlModal({{ c.id }}, '{{ c.name }}', {{ c.current_occupants }}, {{ c.temperature }}, {{ c.lights_on }}, {{ c.fans_on }})" class="bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold px-4 py-2.5 rounded-xl transition shadow">
+                    <i class="fa-solid fa-sliders mr-1"></i> Simulate State
+                </button>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<!-- Simulation Control Modal -->
+<div id="controlModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50 p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+        <div class="flex justify-between items-center mb-4">
+            <h3 id="modalTitle" class="text-lg font-bold text-gray-800">Simulate Classroom</h3>
+            <button onclick="closeControlModal()" class="text-gray-400 hover:text-gray-600">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <form id="simulationForm" onsubmit="submitSimulation(event)" class="space-y-4">
+            <input type="hidden" id="modalClassroomId">
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Number of Students (Occupants)</label>
+                <input type="number" id="modalOccupants" min="0" max="100" required class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Room Temperature (°C)</label>
+                <input type="number" step="0.1" id="modalTemp" min="15" max="40" required class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Lights Switched ON (0-6)</label>
+                <input type="number" id="modalLights" min="0" max="6" required class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-gray-600 uppercase mb-1">Fans Switched ON (0-4)</label>
+                <input type="number" id="modalFans" min="0" max="4" required class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-emerald-600 focus:outline-none">
+            </div>
+            <div class="pt-2 flex space-x-3">
+                <button type="button" onclick="closeControlModal()" class="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 font-semibold py-2.5 rounded-xl text-sm transition">Cancel</button>
+                <button type="submit" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white font-semibold py-2.5 rounded-xl text-sm transition shadow">Apply & Recalculate</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    let activeClassroomId = null;
+
+    function openControlModal(id, name, occupants, temp, lights, fans) {
+        activeClassroomId = id;
+        document.getElementById('modalTitle').innerText = 'Simulate: ' + name;
+        document.getElementById('modalClassroomId').value = id;
+        document.getElementById('modalOccupants').value = occupants;
+        document.getElementById('modalTemp').value = temp;
+        document.getElementById('modalLights').value = lights;
+        document.getElementById('modalFans').value = fans;
+        document.getElementById('controlModal').classList.remove('hidden');
+        document.getElementById('controlModal').classList.add('flex');
+    }
+
+    function closeControlModal() {
+        document.getElementById('controlModal').classList.remove('flex');
+        document.getElementById('controlModal').classList.add('hidden');
+    }
+
+    async function submitSimulation(event) {
+        event.preventDefault();
+        const id = activeClassroomId;
+        const data = {
+            occupants: parseInt(document.getElementById('modalOccupants').value),
+            temperature: parseFloat(document.getElementById('modalTemp').value),
+            lights_on: parseInt(document.getElementById('modalLights').value),
+            fans_on: parseInt(document.getElementById('modalFans').value)
+        };
+
+        try {
+            const response = await fetch(`/classroom/update/${id}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await response.json();
+            if (result.success) {
+                // Update DOM
+                document.getElementById(`occ-val-${id}`).innerText = data.occupants;
+                document.getElementById(`temp-val-${id}`).innerText = data.temperature;
+                document.getElementById(`lights-val-${id}`).innerText = data.lights_on;
+                document.getElementById(`fans-val-${id}`).innerText = data.fans_on;
+                document.getElementById(`energy-val-${id}`).innerText = result.energy;
+                
+                const badge = document.getElementById(`status-badge-${id}`);
+                const statusText = document.getElementById(`status-text-${id}`);
+                statusText.innerText = result.status;
+                
+                if (result.status === 'Occupied') {
+                    badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+                    badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse mr-1.5"></span><span id="status-text-${id}">Occupied</span>`;
+                } else {
+                    badge.className = 'inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-600';
+                    badge.innerHTML = `<span class="h-1.5 w-1.5 rounded-full bg-gray-400 mr-1.5"></span><span id="status-text-${id}">Vacant</span>`;
+                }
+                
+                closeControlModal();
+            } else {
+                alert('Error updating classroom simulation.');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Failed to connect to server.');
+        }
+    }
+</script>
+{% endblock %}

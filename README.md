@@ -1,94 +1,91 @@
-# Classroom Energy Saver (ESP32)
+# Classroom Energy Saver – AI-Based Smart Energy Management System
 
-An intelligent IoT-enabled ESP32 system designed to eliminate wasted electricity in empty classrooms by automatically controlling lights and fans based on occupancy, people counting, and daylight sensing, while tracking energy savings on a Blynk dashboard.
-
----
-
-## Features
-- **People Counter**: Dual IR break-beam sensors with a direction-detection state machine and 2-second incomplete crossing timeout.
-- **Occupancy Management**: Combines people count and PIR motion sensing (60s active window) with a 30-minute safety reset to recover from counting drift.
-- **Automatic Control (AUTO Mode)**: Switches fan ON when occupied, light ON only if dark (using LDR with dual threshold hysteresis), and turns loads OFF after a configurable vacancy timeout (default 5 min).
-- **Manual Override**: Push button cycles `AUTO` -> `FORCE_ON` -> `FORCE_OFF` -> `AUTO` (with 2-hour auto-revert).
-- **Offline Resilience**: Runs 100% locally using `millis()` with background Wi-Fi and Blynk reconnection.
-- **Energy Tracking & Persistence**: Calculates saved kWh, runtime, and cost using tariff settings, persisting cumulative totals to ESP32 NVS Preferences every 5 minutes and on state changes.
-- **Simulation Mode**: Interactive Serial Monitor command set (`enter`, `exit`, `motion`, `dark`, `bright`, `tick`, `status`) for demonstration and testing without physical hardware.
+An intelligent full-stack AI/ML web application designed to monitor classroom conditions, analyze electricity usage, predict classroom occupancy and energy consumption, and provide intelligent recommendations for controlling lights and fans to eliminate energy wastage.
 
 ---
 
-## Wiring Table
+## Key Features
 
-| Pin | Component | Description & Notes |
-| :--- | :--- | :--- |
-| **GPIO34** | `IR_A` (Outer Beam) | Input-only; requires external 10k pull-up resistor to 3.3V |
-| **GPIO35** | `IR_B` (Inner Beam) | Input-only; requires external 10k pull-up resistor to 3.3V |
-| **GPIO27** | `PIR` | Digital motion detector output |
-| **GPIO32** | `LDR` | ADC1 Channel 4 with 10k voltage divider |
-| **GPIO25** | `RELAY_FAN` | CH1 Relay output for DC Fan (Safe LOW at boot) |
-| **GPIO26** | `RELAY_LIGHT` | CH2 Relay output for LED Strip (Safe LOW at boot) |
-| **GPIO33** | `BUTTON` | Manual override push button (`INPUT_PULLUP`, active LOW) |
-| **GPIO2** | `STATUS_LED` | Onboard status indicator LED |
+1. **Actual Machine Learning Implementation (Scikit-Learn)**:
+   - **Occupancy Prediction:** Random Forest Classifier trained on environmental parameters (temperature, lights ON, fans ON, hour of day) with accuracy, precision, recall, and F1-score evaluation metrics.
+   - **Energy Consumption Prediction:** Random Forest Regressor predicting real-time electricity consumption with MAE, RMSE, and $R^2$ evaluation metrics.
+   - **Smart Wastage Detection & Recommendations:** Automated identification of vacant classrooms with lights or fans left ON, generating prioritized energy-saving actions.
 
----
+2. **Input Parameters & Telemetry**:
+   - Number of people / students in the classroom.
+   - Room temperature (°C).
+   - Light intensity (lux).
+   - Classroom occupancy status (Occupied vs Vacant).
+   - Number of lights switched ON (0-6).
+   - Number of fans switched ON (0-4).
+   - Time of day and day of week.
 
-## System Architecture (Block Diagram)
+3. **Modern Dashboard & Smart Monitoring**:
+   - Live overview of monitored classrooms, current occupancy, current energy consumption, predicted energy demand, and estimated savings.
+   - Daily, weekly, and monthly energy usage charts powered by Chart.js.
+   - Interactive classroom monitoring cards with occupancy badges and live simulation controls.
 
-```mermaid
-graph TD
-    IR_A[IR Beam A (GPIO34)] --> FSM[People Counter FSM]
-    IR_B[IR Beam B (GPIO35)] --> FSM
-    PIR[PIR Motion (GPIO27)] --> Occ[Occupancy Logic]
-    FSM --> Occ
-    LDR[LDR Sensor (GPIO32)] --> Ctrl[Controller / AUTO Mode]
-    Occ --> Ctrl
-    Btn[Button (GPIO33)] --> Ctrl
-    Ctrl --> Relays[Relays: Fan & Light]
-    Ctrl --> Energy[Energy Tracker]
-    Energy --> NVS[(ESP32 NVS Storage)]
-    Ctrl --> Blynk[Blynk IoT Dashboard]
-    WiFi[Wi-Fi Reconnect] --> Blynk
-```
+4. **AI Prediction & Evaluation Section**:
+   - Dedicated page showing model performance metrics (Accuracy, Precision, Recall, F1, MAE, RMSE, $R^2$).
+   - Interactive AI prediction sandbox to test model inference with custom parameters.
+
+5. **Technology Stack**:
+   - **Backend:** Python, Flask, Pandas, NumPy, Scikit-Learn, SQLite.
+   - **Frontend:** HTML5, Tailwind CSS, JavaScript, Chart.js.
+   - **Authentication:** Session-based user authentication.
 
 ---
 
-## Setup & Flashing
+## Setup & Running Instructions
 
-1. **Clone and Open in PlatformIO** (ensure path is in a clean ASCII directory, e.g. `C:\Temp\opencode\energy_saver`).
-2. **Configure Secrets**:
-   - Copy `include/secrets.example.h` to `include/secrets.h`.
-   - Fill in your `BLYNK_TEMPLATE_ID`, `BLYNK_TEMPLATE_NAME`, `WIFI_SSID`, `WIFI_PASSWORD`, and `BLYNK_AUTH_TOKEN`.
-3. **Build & Flash**:
+### Prerequisites
+- Python 3.10+ installed on your system.
+- Git.
+
+### Installation Steps
+
+1. **Clone or open project directory** in your terminal.
+
+2. **Install Python Dependencies**:
    ```bash
-   pio run --target upload
-   pio device monitor
+   pip install -r requirements.txt
    ```
 
+3. **Initialize Database & Train ML Models**:
+   The application automatically initializes the SQLite database (`classroom_energy.db`) and trains the Scikit-Learn models on startup. You can also run them explicitly:
+   ```bash
+   python database.py
+   python ml_model.py
+   ```
+
+4. **Run the Flask Web Application**:
+   ```bash
+   python app.py
+   ```
+
+5. **Access the Web App**:
+   Open your browser and navigate to:
+   `http://127.0.0.1:5000`
+
+6. **Default Login Credentials**:
+   - **Username:** `admin`
+   - **Password:** `admin123`
+
 ---
 
-## Blynk Dashboard Setup
+## Project Structure
 
-Create a new Blynk Template with the following Virtual Datastreams:
-- **V0**: People Count (Integer)
-- **V1**: System Mode (Integer: 0=AUTO, 1=FORCE_ON, 2=FORCE_OFF)
-- **V2**: Fan State (Integer: 0/1)
-- **V3**: Light State (Integer: 0/1)
-- **V4**: Room Occupied (Integer: 0/1)
-- **V5**: Hours Off Today (Double)
-- **V6**: kWh Saved Today (Double)
-- **V7**: kWh Saved Total (Double)
-- **V8**: Cost Saved (Double)
-- **V9**: Remote Override Switch (Button / Virtual Switch)
-- **V10**: Vacancy Timeout Slider (Integer: 1 - 30 minutes)
-- **V11**: Event Log (String)
-
----
-
-## Simulation Mode
-
-Over the Serial Monitor (`115200 baud`), type:
-- `enter` $\rightarrow$ Simulates entering person (beam A then B)
-- `exit` $\rightarrow$ Simulates exiting person (beam B then A)
-- `motion` $\rightarrow$ Triggers PIR motion event
-- `dark` $\rightarrow$ Simulates dark room condition
-- `bright` $\rightarrow$ Simulates daylight condition
-- `tick 5m` $\rightarrow$ Advances simulated time by 5 minutes
-- `status` $\rightarrow$ Prints current system status, count, and energy metrics
+```text
+├── app.py                 # Flask web server and API routes
+├── database.py            # SQLite database initialization & seeding
+├── ml_model.py            # Scikit-learn ML models (Occupancy & Energy) & evaluation
+├── requirements.txt       # Python dependencies
+├── README.md              # Setup and project documentation
+├── templates/             # HTML templates (Tailwind CSS + Chart.js)
+│   ├── layout.html        # Base layout with sidebar navigation
+│   ├── login.html         # Login page
+│   ├── dashboard.html     # Main energy management dashboard & charts
+│   ├── classrooms.html    # Smart classroom monitoring & live simulation
+│   ├── ai_prediction.html # AI model metrics & interactive prediction sandbox
+│   └── history.html       # Energy history table & CSV report download
+```

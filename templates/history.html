@@ -1,0 +1,56 @@
+{% extends "layout.html" %}
+{% block header_title %}Energy Consumption History & Reports{% endblock %}
+{% block content %}
+<div class="space-y-6">
+    <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row items-center justify-between">
+        <div>
+            <h3 class="text-lg font-bold text-gray-800">Historical Energy Logs</h3>
+            <p class="text-xs text-gray-500 mt-0.5">Complete audit log of classroom energy telemetry and occupancy tracking</p>
+        </div>
+        <div class="mt-4 md:mt-0">
+            <a href="{{ url_for('download_report') }}" class="bg-emerald-700 hover:bg-emerald-800 text-white font-semibold px-5 py-2.5 rounded-xl text-sm transition shadow flex items-center space-x-2">
+                <i class="fa-solid fa-file-arrow-down"></i>
+                <span>Download CSV Report</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- History Table -->
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-400 uppercase text-[11px] font-semibold tracking-wider">
+                        <th class="py-3 px-6">Timestamp</th>
+                        <th class="py-3 px-6">Classroom</th>
+                        <th class="py-3 px-6">Occupancy</th>
+                        <th class="py-3 px-6">Temperature</th>
+                        <th class="py-3 px-6">Lights ON</th>
+                        <th class="py-3 px-6">Fans ON</th>
+                        <th class="py-3 px-6">Energy (kWh)</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 text-sm">
+                    {% for h in history %}
+                    <tr class="hover:bg-gray-50 transition">
+                        <td class="py-4 px-6 text-gray-600 font-medium">{{ h.timestamp }}</td>
+                        <td class="py-4 px-6 font-semibold text-gray-800">{{ h.classroom_name }}</td>
+                        <td class="py-4 px-6">
+                            {% if h.occupancy == 1 %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Occupied</span>
+                            {% else %}
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">Vacant</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-4 px-6 text-gray-600">{{ h.temperature }}°C</td>
+                        <td class="py-4 px-6 text-gray-600">{{ h.lights_on }}</td>
+                        <td class="py-4 px-6 text-gray-600">{{ h.fans_on }}</td>
+                        <td class="py-4 px-6 font-bold text-emerald-700">{{ h.energy_kwh }} kWh</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}
